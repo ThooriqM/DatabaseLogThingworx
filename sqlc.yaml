@@ -1,0 +1,11 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    queries: "./queries"
+    gen:
+      go:
+        package: "db"
+        out: "db"
+        sql_package: "pgx/v5" # Change in here: use pgx driver
+    database:
+      uri: "postgresql://user_bdb:9zpiL7lgvN@192.168.14.59:6432/business_db?sslmode=disable" # Change in here: your VM connection string
