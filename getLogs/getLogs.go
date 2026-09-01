@@ -5,12 +5,11 @@ import (
 	"net/http"
 	"os"
 	"regexp"
-	"sort" // Change in here: Added sort package
+	"sort"
 	"strconv"
 	"strings"
 )
 
-// LogEntry represents a single structured log line
 type LogEntry struct {
 	Timestamp string `json:"timestamp"`
 	Level     string `json:"level"`
@@ -23,7 +22,6 @@ type LogEntry struct {
 	Message   string `json:"message"`
 }
 
-// LogResponse represents the JSON structure returned by the API
 type LogResponse struct {
 	Logs []LogEntry `json:"logs"`
 }
@@ -31,28 +29,27 @@ type LogResponse struct {
 var logRegex = regexp.MustCompile(`^(\S+ \S+) \[L: ([^\]]+)\] \[O: ([^\]]+)\] \[I: ([^\]]*)\] \[U: ([^\]]*)\] \[S: ([^\]]*)\] \[P: ([^\]]*)\] \[T: ([^\]]+)\] (.*)$`)
 
 func GetDBLogs(w http.ResponseWriter, r *http.Request) {
-	limit := 100 // default limit
-	filePath := "C:\\ThingWorxFoundation\\ThingworxStorage\\logs\\DatabaseLog.log"
+	limit := 100
+	filePath := os.Getenv("LOG_FILE_PATH")
+	if filePath == "" {
+		filePath = "C:\\ThingWorxFoundation\\ThingworxStorage\\logs\\DatabaseLog.log"
+	}
 
-	// Parse JSON Payload
 	var payload struct {
 		Limit int `json:"limit"`
 	}
 
 	if r.Body != nil {
 		err := json.NewDecoder(r.Body).Decode(&payload)
-
 		if err != nil {
 			http.Error(w, "Failed to parse JSON payload: "+err.Error(), http.StatusBadRequest)
 			return
 		}
-
 		if payload.Limit > 0 {
 			limit = payload.Limit
 		}
 	}
 
-	// Fallback if JSON payload is not provided, but URL parameter is provided
 	if limit == 100 {
 		limitStr := r.URL.Query().Get("limit")
 		if limitStr != "" {
@@ -62,7 +59,6 @@ func GetDBLogs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Read log file
 	data, err := os.ReadFile(filePath)
 	if err != nil {
 		http.Error(w, "Failed to read log file: "+err.Error(), http.StatusInternalServerError)
@@ -97,17 +93,14 @@ func GetDBLogs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Change in here: Extract username from path (e.g., /logs/Administrator)
 	username := strings.TrimPrefix(r.URL.Path, "/logs/")
 
-	// Change in here: Get sort parameter, default to "false" (descending)
 	sortParam := r.URL.Query().Get("sort")
 	if sortParam == "" {
 		sortParam = "false"
 	}
 	isAscending := sortParam == "true"
 
-	// Change in here: Filter by username if provided
 	var filteredLogs []LogEntry
 	for _, entry := range parsedLogs {
 		if username == "" || strings.EqualFold(entry.User, username) {
@@ -115,13 +108,11 @@ func GetDBLogs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Change in here: Limit the number of rows returned
 	if limit > len(filteredLogs) {
 		limit = len(filteredLogs)
 	}
 	filteredLogs = filteredLogs[len(filteredLogs)-limit:]
 
-	// Change in here: Sort the filtered logs by timestamp
 	sort.Slice(filteredLogs, func(i, j int) bool {
 		if isAscending {
 			return filteredLogs[i].Timestamp < filteredLogs[j].Timestamp
